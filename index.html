@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grace Class Manager</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="./config.js"></script>
+<style>
+:root{
+  --navy:#17243f; --navy2:#22345a; --ink:#1d2636; --muted:#6f7887;
+  --bg:#f4f6fa; --card:#ffffff; --line:#e3e7ef; --accent:#d9a441;
+  --green:#27866d; --red:#c55252; --orange:#ce7b36; --blue:#3f6fbd;
+  --shadow:0 12px 35px rgba(28,42,70,.08); --radius:18px;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:Pretendard,"Noto Sans KR","Malgun Gothic",Arial,sans-serif;background:var(--bg);color:var(--ink)}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer}
+.app{display:grid;grid-template-columns:250px 1fr;min-height:100vh}
+.sidebar{background:linear-gradient(180deg,var(--navy),#111b31);color:#fff;padding:24px 18px;position:sticky;top:0;height:100vh;overflow:auto}
+.brand{padding:4px 10px 22px;border-bottom:1px solid rgba(255,255,255,.12);margin-bottom:18px}
+.brand h1{font-size:20px;margin:0 0 5px;letter-spacing:.2px}
+.brand p{font-size:12px;margin:0;color:rgba(255,255,255,.63)}
+.nav{display:flex;flex-direction:column;gap:6px}
+.nav button{border:0;background:transparent;color:rgba(255,255,255,.78);text-align:left;border-radius:12px;padding:12px 13px;font-weight:700;display:flex;gap:10px;align-items:center}
+.nav button:hover,.nav button.active{background:rgba(255,255,255,.11);color:#fff}
+.nav .ico{width:22px;text-align:center}
+.sidebar-foot{margin-top:26px;padding:13px;border-radius:12px;background:rgba(255,255,255,.07);font-size:11px;line-height:1.55;color:rgba(255,255,255,.62)}
+.main{min-width:0}
+.topbar{height:76px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 30px;position:sticky;top:0;z-index:20}
+.topbar h2{font-size:22px;margin:0}
+.top-actions{display:flex;align-items:center;gap:10px}
+.date-pill{font-size:13px;color:var(--muted);background:var(--bg);border:1px solid var(--line);padding:9px 12px;border-radius:999px}
+.mobile-menu{display:none;border:0;background:var(--navy);color:#fff;border-radius:10px;padding:8px 11px}
+.content{padding:28px 30px 45px;max-width:1500px;margin:0 auto}
+.kpis{display:grid;grid-template-columns:repeat(5,minmax(145px,1fr));gap:15px;margin-bottom:22px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow)}
+.kpi .label{font-size:12px;color:var(--muted);font-weight:700}
+.kpi .value{font-size:28px;font-weight:900;margin-top:8px}
+.kpi .sub{font-size:11px;color:var(--muted);margin-top:5px}
+.grid-2{display:grid;grid-template-columns:1.35fr .95fr;gap:18px}
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:20px;box-shadow:var(--shadow);min-width:0}
+.card-title{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:16px}
+.card-title h3{margin:0;font-size:17px}
+.card-title small{color:var(--muted)}
+.class-cards{display:grid;grid-template-columns:repeat(5,minmax(130px,1fr));gap:12px}
+.class-card{border:1px solid var(--line);background:#fff;border-radius:14px;padding:15px;transition:.18s}
+.class-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.class-card .class-name{font-weight:900}
+.class-card .class-meta{color:var(--muted);font-size:12px;margin:5px 0 12px}
+.class-card .count{font-size:24px;font-weight:900;color:var(--navy)}
+.badge{display:inline-flex;align-items:center;border-radius:999px;padding:5px 9px;font-size:11px;font-weight:800;background:#eef2f8;color:var(--navy)}
+.badge.green{background:#e8f5f0;color:var(--green)}
+.badge.red{background:#faecec;color:var(--red)}
+.badge.orange{background:#fff1e5;color:var(--orange)}
+.badge.blue{background:#eaf1fc;color:var(--blue)}
+.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
+.input,.select,.textarea{width:100%;border:1px solid #d7dce6;background:#fff;border-radius:11px;padding:11px 12px;color:var(--ink);outline:none}
+.input:focus,.select:focus,.textarea:focus{border-color:#94a8cc;box-shadow:0 0 0 3px rgba(63,111,189,.12)}
+.textarea{min-height:86px;resize:vertical}
+.toolbar .input,.toolbar .select{width:auto;min-width:170px}
+.btn{border:0;border-radius:11px;padding:10px 14px;font-weight:800;background:#e9edf4;color:var(--ink)}
+.btn:hover{filter:brightness(.98)}
+.btn.primary{background:var(--navy);color:#fff}
+.btn.gold{background:var(--accent);color:#fff}
+.btn.green{background:var(--green);color:#fff}
+.btn.red{background:var(--red);color:#fff}
+.btn.outline{background:#fff;border:1px solid var(--line)}
+.btn.sm{padding:7px 10px;font-size:12px}
+.table-wrap{overflow:auto;border:1px solid var(--line);border-radius:14px}
+table{border-collapse:collapse;width:100%;min-width:760px;background:#fff}
+th,td{padding:12px 13px;border-bottom:1px solid var(--line);text-align:left;font-size:13px;white-space:nowrap}
+th{background:#f7f8fb;font-size:12px;color:#596276;position:sticky;top:0;z-index:1}
+tr:last-child td{border-bottom:0}
+tr.clickable:hover td{background:#fafbfe}
+.name-cell{font-weight:900}
+.muted{color:var(--muted)}
+.empty{padding:42px 20px;text-align:center;color:var(--muted)}
+.form-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+.field label{display:block;font-size:12px;color:#596276;font-weight:800;margin-bottom:7px}
+.field.span-2{grid-column:1/-1}
+.preview{white-space:pre-wrap;background:#f8f9fc;border:1px dashed #cbd3e1;border-radius:14px;padding:16px;line-height:1.7;font-size:13px;min-height:230px}
+.history-item{border:1px solid var(--line);border-radius:13px;padding:14px;margin-bottom:10px}
+.history-item:last-child{margin-bottom:0}
+.history-head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.history-head strong{font-size:14px}
+.history-body{font-size:12px;color:var(--muted);white-space:pre-wrap;line-height:1.55;margin-top:8px;max-height:90px;overflow:hidden}
+.review-list{display:flex;flex-direction:column;gap:8px}
+.review-row{display:grid;grid-template-columns:minmax(130px,1fr) 1.7fr auto;gap:10px;align-items:center;border:1px solid var(--line);border-radius:13px;padding:10px 12px}
+.status-group{display:flex;gap:5px;flex-wrap:wrap}
+.status-btn{border:1px solid var(--line);background:#fff;border-radius:9px;padding:7px 9px;font-size:11px;font-weight:800}
+.status-btn.active.completed{background:#e7f5ef;border-color:#a9d8c7;color:var(--green)}
+.status-btn.active.partial{background:#fff1e5;border-color:#edc59c;color:var(--orange)}
+.status-btn.active.missing{background:#faecec;border-color:#e6b0b0;color:var(--red)}
+.status-btn.active.exempt{background:#edf0f5;border-color:#cbd2df;color:#5e6879}
+.exam-top{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+.answer-key{display:grid;grid-template-columns:repeat(14,minmax(35px,1fr));gap:6px}
+.qbox{display:flex;flex-direction:column;align-items:center;gap:4px}
+.qbox span{font-size:10px;color:var(--muted)}
+.qbox input{width:100%;min-width:34px;text-align:center;border:1px solid var(--line);border-radius:8px;padding:7px 2px}
+.score{font-weight:900}
+.score.good{color:var(--green)}.score.mid{color:var(--orange)}.score.low{color:var(--red)}
+.wrong-list{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.wrong-chip{border:1px solid var(--line);border-radius:10px;padding:9px;text-align:center}
+.wrong-chip strong{display:block;font-size:15px}
+.wrong-chip span{font-size:10px;color:var(--muted)}
+.profile{display:grid;grid-template-columns:100px 1fr;gap:18px;align-items:center}
+.avatar{width:90px;height:90px;border-radius:25px;background:linear-gradient(145deg,var(--navy2),var(--navy));display:flex;align-items:center;justify-content:center;color:#fff;font-size:31px;font-weight:900}
+.info-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
+.info-box{background:#f7f8fb;border-radius:11px;padding:11px}
+.info-box label{font-size:10px;color:var(--muted);display:block}
+.info-box div{font-size:13px;font-weight:800;margin-top:4px;white-space:normal}
+.chart-wrap{height:230px;border:1px solid var(--line);border-radius:14px;padding:12px;background:#fbfcfe}
+.note-item{border-left:4px solid var(--navy);padding:12px 14px;background:#f8f9fc;border-radius:0 12px 12px 0;margin-bottom:9px}
+.note-item p{margin:7px 0 0;white-space:pre-wrap;font-size:13px;line-height:1.6}
+.note-item small{color:var(--muted)}
+.modal-back{position:fixed;inset:0;background:rgba(10,18,33,.55);display:none;align-items:center;justify-content:center;padding:20px;z-index:100}
+.modal-back.open{display:flex}
+.modal{width:min(840px,100%);max-height:90vh;overflow:auto;background:#fff;border-radius:20px;box-shadow:0 30px 80px rgba(0,0,0,.24)}
+.modal-head{display:flex;justify-content:space-between;align-items:center;padding:18px 20px;border-bottom:1px solid var(--line)}
+.modal-head h3{margin:0}
+.modal-body{padding:20px}
+.close{border:0;background:#eef1f6;border-radius:9px;padding:7px 10px}
+.toast{position:fixed;right:25px;bottom:25px;background:#18243d;color:#fff;padding:12px 16px;border-radius:12px;box-shadow:var(--shadow);opacity:0;transform:translateY(15px);pointer-events:none;transition:.25s;z-index:200;font-size:13px}
+.toast.show{opacity:1;transform:translateY(0)}
+.danger-zone{border:1px solid #f0c3c3;background:#fff7f7;border-radius:14px;padding:15px}
+.help{background:#f0f4fb;border:1px solid #d9e2f1;border-radius:14px;padding:14px;font-size:12px;line-height:1.65;color:#4e5a70}
+@media(max-width:1150px){
+  .kpis{grid-template-columns:repeat(3,1fr)}
+  .class-cards{grid-template-columns:repeat(3,1fr)}
+  .grid-2{grid-template-columns:1fr}
+  .answer-key{grid-template-columns:repeat(7,1fr)}
+}
+@media(max-width:780px){
+  .app{grid-template-columns:1fr}
+  .sidebar{position:fixed;left:-270px;z-index:80;width:250px;transition:.2s}
+  .sidebar.open{left:0}
+  .mobile-menu{display:block}
+  .topbar{padding:0 16px;height:66px}
+  .content{padding:18px 14px 35px}
+  .kpis{grid-template-columns:repeat(2,1fr)}
+  .class-cards,.grid-3,.form-grid,.info-grid,.exam-top{grid-template-columns:1fr}
+  .field.span-2{grid-column:auto}
+  .review-row{grid-template-columns:1fr}
+  .date-pill{display:none}
+}
+
+.auth-overlay{position:fixed;inset:0;background:linear-gradient(150deg,#17243f,#0f172a);display:flex;align-items:center;justify-content:center;padding:20px;z-index:500}
+.auth-overlay.hidden{display:none}
+.auth-card{width:min(430px,100%);background:#fff;border-radius:22px;padding:28px;box-shadow:0 30px 90px rgba(0,0,0,.35)}
+.auth-card h1{margin:0 0 7px;font-size:25px}
+.auth-card p{color:#6f7887;font-size:13px;line-height:1.6;margin:0 0 20px}
+.auth-card .field{margin-bottom:12px}
+.auth-card .btn{width:100%;margin-top:7px}
+.auth-msg{font-size:12px;min-height:20px;margin-top:10px;color:#c55252}
+.cloud-status{font-size:12px;border-radius:999px;padding:7px 10px;background:#eef2f8;color:#22345a;font-weight:800}
+
+</style>
+</head>
+<body>
+
+<div class="auth-overlay" id="authOverlay">
+  <div class="auth-card">
+    <h1>Grace Class Manager</h1>
+    <p>관리자 계정으로 로그인하면 어느 컴퓨터에서든 같은 학생관리 데이터를 사용할 수 있습니다.</p>
+    <div class="field"><label>이메일</label><input class="input" id="authEmail" type="email" autocomplete="email"></div>
+    <div class="field"><label>비밀번호</label><input class="input" id="authPassword" type="password" autocomplete="current-password"></div>
+    <button class="btn primary" onclick="signIn()">로그인</button>
+    <button class="btn outline" onclick="signUp()">첫 계정 만들기</button>
+    <div class="auth-msg" id="authMsg"></div>
+  </div>
+</div>
+
+<div class="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand"><h1>Grace Class Manager</h1><p>그레이스정 학생 관리프로그램</p></div>
+    <nav class="nav" id="nav">
+      <button data-page="dashboard" class="active"><span class="ico">⌂</span>대시보드</button>
+      <button data-page="students"><span class="ico">👥</span>반별 학생관리</button>
+      <button data-page="assignment"><span class="ico">✎</span>반별 과제작성</button>
+      <button data-page="history"><span class="ico">☏</span>과제 발송기록</button>
+      <button data-page="reviews"><span class="ico">✓</span>리뷰노트 체크</button>
+      <button data-page="exams"><span class="ico">▦</span>모의고사 관리</button>
+      <button data-page="analysis"><span class="ico">↗</span>학생별 실력분석</button>
+      <button data-page="notes"><span class="ico">◫</span>상담·특이사항</button>
+      <button data-page="data"><span class="ico">⚙</span>데이터 관리</button>
+    </nav>
+    <div class="sidebar-foot">모든 기록은 현재 브라우저에 저장됩니다.<br>정기적으로 데이터 백업 파일을 내려받아 주세요.</div>
+  </aside>
+  <main class="main">
+    <header class="topbar">
+      <div style="display:flex;align-items:center;gap:12px">
+        <button class="mobile-menu" id="menuBtn">☰</button>
+        <h2 id="pageTitle">대시보드</h2>
+      </div>
+      <div class="top-actions"><span class="cloud-status" id="cloudStatus">연결 확인 중</span><div class="date-pill" id="todayLabel"></div><button class="btn sm outline" onclick="signOut()">로그아웃</button></div>
+    </header>
+    <section class="content" id="content"></section>
+  </main>
+</div>
+<div class="modal-back" id="modalBack"><div class="modal"><div class="modal-head"><h3 id="modalTitle"></h3><button class="close" onclick="closeModal()">닫기</button></div><div class="modal-body" id="modalBody"></div></div></div>
+<div class="toast" id="toast"></div>
+<script>
+const SEED = {"version": 1, "teacher": "그레이스정T", "classes": [], "students": [], "assignments": [], "reviewRecords": {}, "exams": [], "notes": [], "settings": {"messageClosing": "다음 수업 전까지 꼼꼼하게 완료해 주세요.", "showStudentPhones": true}};
+const STORAGE_KEY = "grace-class-manager-v1";
+let state = clone(SEED);
+let currentUser = null;
+let currentPage = "dashboard";
+let draftAssignmentId = null;
+
+function clone(v){return JSON.parse(JSON.stringify(v))}
+const supabaseClient = (window.SUPABASE_CONFIG && window.SUPABASE_CONFIG.url && window.SUPABASE_CONFIG.anonKey)
+  ? window.supabase.createClient(window.SUPABASE_CONFIG.url, window.SUPABASE_CONFIG.anonKey)
+  : null;
+
+async function loadCloudState(){
+  if(!supabaseClient || !currentUser) return;
+  setCloudStatus("불러오는 중");
+  const {data,error}=await supabaseClient.from("class_manager_state").select("data").eq("user_id",currentUser.id).maybeSingle();
+  if(error){setCloudStatus("불러오기 오류");throw error}
+  if(data?.data){
+    state=data.data;
+  }else{
+    state=clone(SEED);
+  }
+  setCloudStatus("온라인 저장");
+}
+let saveTimer=null;
+function saveState(){
+  clearTimeout(saveTimer);
+  saveTimer=setTimeout(saveCloudState,300);
+}
+async function saveCloudState(){
+  if(!supabaseClient || !currentUser)return;
+  setCloudStatus("저장 중");
+  const payload={user_id:currentUser.id,data:state,updated_at:new Date().toISOString()};
+  const {error}=await supabaseClient.from("class_manager_state").upsert(payload,{onConflict:"user_id"});
+  if(error){console.error(error);setCloudStatus("저장 오류");showToast("온라인 저장에 실패했어요.");return}
+  setCloudStatus("온라인 저장");
+}
+function setCloudStatus(text){
+  const el=document.getElementById("cloudStatus");
+  if(el)el.textContent=text;
+}
+function showAuthMessage(msg,ok=false){
+  const el=document.getElementById("authMsg");
+  el.textContent=msg||"";
+  el.style.color=ok?"#27866d":"#c55252";
+}
+async function signIn(){
+  if(!supabaseClient)return showAuthMessage("config.js에 Supabase 정보를 입력해 주세요.");
+  const email=document.getElementById("authEmail").value.trim();
+  const password=document.getElementById("authPassword").value;
+  const {data,error}=await supabaseClient.auth.signInWithPassword({email,password});
+  if(error)return showAuthMessage(error.message);
+  currentUser=data.user;
+  await enterApp();
+}
+async function signUp(){
+  if(!supabaseClient)return showAuthMessage("config.js에 Supabase 정보를 입력해 주세요.");
+  const email=document.getElementById("authEmail").value.trim();
+  const password=document.getElementById("authPassword").value;
+  if(password.length<6)return showAuthMessage("비밀번호는 6자 이상이어야 해요.");
+  const {data,error}=await supabaseClient.auth.signUp({email,password});
+  if(error)return showAuthMessage(error.message);
+  if(data.session){currentUser=data.user;await enterApp()}
+  else showAuthMessage("가입 확인 메일을 확인한 뒤 로그인해 주세요.",true);
+}
+async function signOut(){
+  if(supabaseClient)await supabaseClient.auth.signOut();
+  currentUser=null;
+  document.getElementById("authOverlay").classList.remove("hidden");
+}
+async function enterApp(){
+  document.getElementById("authOverlay").classList.add("hidden");
+  await loadCloudState();
+  render();
+}
+async function initAuth(){
+  if(!supabaseClient){
+    showAuthMessage("config.js에 Supabase URL과 anon key가 필요합니다.");
+    setCloudStatus("설정 필요");
+    return;
+  }
+  const {data}=await supabaseClient.auth.getSession();
+  if(data.session?.user){
+    currentUser=data.session.user;
+    await enterApp();
+  }else{
+    document.getElementById("authOverlay").classList.remove("hidden");
+    setCloudStatus("로그인 필요");
+  }
+  supabaseClient.auth.onAuthStateChange(async (_event,session)=>{
+    if(session?.user && !currentUser){currentUser=session.user;await enterApp()}
+  });
+}
+function esc(v){return String(v??"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]))}
+function todayISO(){const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function fmtDate(v,withDay=true){
+  if(!v)return "";
+  const d=new Date(v+"T00:00:00");
+  const days=["일","월","화","수","목","금","토"];
+  return `${d.getMonth()+1}월 ${d.getDate()}일${withDay?`(${days[d.getDay()]})`:""}`;
+}
+function uid(prefix){return prefix+"-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,7)}
+function classInfo(id){return state.classes.find(c=>c.id===id)}
+function activeStudents(classId=null){return state.students.filter(s=>s.active!==false && (!classId||s.classId===classId))}
+function studentById(id){return state.students.find(s=>s.id===id)}
+function examBy(classId,no){return state.exams.find(e=>e.classId===classId&&e.examNo===Number(no))}
+function showToast(msg){const t=document.getElementById("toast");t.textContent=msg;t.classList.add("show");clearTimeout(showToast.timer);showToast.timer=setTimeout(()=>t.classList.remove("show"),2200)}
+function scoreClass(v){if(v==null)return "";return v>=80?"good":v>=65?"mid":"low"}
+async function copyText(text,label="복사했어요"){
+  try{await navigator.clipboard.writeText(text);showToast(label)}
+  catch(e){const ta=document.createElement("textarea");ta.value=text;document.body.appendChild(ta);ta.select();document.execCommand("copy");ta.remove();showToast(label)}
+}
+function openModal(title,html){document.getElementById("modalTitle").textContent=title;document.getElementById("modalBody").innerHTML=html;document.getElementById("modalBack").classList.add("open")}
+function closeModal(){document.getElementById("modalBack").classList.remove("open")}
+document.getElementById("modalBack").addEventListener("click",e=>{if(e.target.id==="modalBack")closeModal()});
+
+const pageTitles={dashboard:"대시보드",students:"반별 학생관리",assignment:"반별 과제작성",history:"과제 발송기록",reviews:"리뷰노트 체크",exams:"모의고사 관리",analysis:"학생별 실력분석",notes:"상담·특이사항",data:"데이터 관리"};
+document.getElementById("todayLabel").textContent=new Intl.DateTimeFormat("ko-KR",{year:"numeric",month:"long",day:"numeric",weekday:"short"}).format(new Date());
+document.getElementById("menuBtn").onclick=()=>document.getElementById("sidebar").classList.toggle("open");
+document.querySelectorAll("#nav button").forEach(b=>b.onclick=()=>navigate(b.dataset.page));
+function navigate(page){
+  currentPage=page;
+  document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===page));
+  document.getElementById("pageTitle").textContent=pageTitles[page];
+  document.getElementById("sidebar").classList.remove("open");
+  render();
+}
+function render(){
+  const f={dashboard:renderDashboard,students:renderStudents,assignment:renderAssignment,history:renderHistory,reviews:renderReviews,exams:renderExams,analysis:renderAnalysis,notes:renderNotes,data:renderData}[currentPage];
+  f();
+}
+function classOptions(selected="",all=false){
+  return (all?`<option value="">전체 반</option>`:"")+state.classes.map(c=>`<option value="${esc(c.id)}" ${c.id===selected?"selected":""}>${esc(c.id)} · ${esc(c.fullName)}</option>`).join("");
+}
+function getScores(studentId){
+  return [1,2,3,4].map(no=>{
+    const s=studentById(studentId);const ex=examBy(s.classId,no);const r=ex?.results?.[studentId];
+    return r&&r.score!=null?r.score:null;
+  });
+}
+function latestReviewStatus(studentId){
+  const keys=Object.keys(state.reviewRecords).sort().reverse();
+  for(const k of keys){if(state.reviewRecords[k]?.[studentId])return state.reviewRecords[k][studentId].status}
+  return "";
+}
+function reviewBadge(status){
+  const map={completed:["완료","green"],partial:["부분완료","orange"],missing:["미제출","red"],exempt:["해당없음",""]};
+  if(!map[status])return `<span class="muted">기록 없음</span>`;
+  return `<span class="badge ${map[status][1]}">${map[status][0]}</span>`;
+}
+function renderDashboard(){
+  const day=new Date().getDay();
+  const todays=state.classes.filter(c=>c.weekdays.includes(day));
+  const todayCount=todays.reduce((n,c)=>n+activeStudents(c.id).length,0);
+  const sentCount=state.assignments.filter(a=>a.sent).length;
+  const examEntered=state.exams.reduce((n,e)=>n+Object.values(e.results||{}).filter(r=>r.score!=null).length,0);
+  let missing=0;
+  Object.values(state.reviewRecords).forEach(rec=>Object.values(rec).forEach(x=>{if(x.status==="missing")missing++}));
+  const latest=[...state.assignments].sort((a,b)=>(b.createdAt||"").localeCompare(a.createdAt||"")).slice(0,5);
+  document.getElementById("content").innerHTML=`
+    <div class="kpis">
+      <div class="kpi"><div class="label">전체 학생</div><div class="value">${activeStudents().length}</div><div class="sub">5개 반 운영 중</div></div>
+      <div class="kpi"><div class="label">오늘 수업 학생</div><div class="value">${todayCount}</div><div class="sub">${todays.length?todays.map(c=>c.id).join(", "):"오늘 정규수업 없음"}</div></div>
+      <div class="kpi"><div class="label">과제 발송 완료</div><div class="value">${sentCount}</div><div class="sub">누적 발송 기록</div></div>
+      <div class="kpi"><div class="label">리뷰노트 미제출</div><div class="value">${missing}</div><div class="sub">누적 체크 기준</div></div>
+      <div class="kpi"><div class="label">모의고사 입력</div><div class="value">${examEntered}</div><div class="sub">학생·회차별 점수</div></div>
+    </div>
+    <div class="card" style="margin-bottom:18px">
+      <div class="card-title"><h3>반별 현황</h3><small>카드를 누르면 학생관리로 이동합니다.</small></div>
+      <div class="class-cards">${state.classes.map(c=>{
+        const count=activeStudents(c.id).length;
+        const last=state.assignments.filter(a=>a.classId===c.id).sort((a,b)=>b.classDate.localeCompare(a.classDate))[0];
+        return `<div class="class-card" onclick="openClass('${c.id}')"><div class="class-name">${c.id}</div><div class="class-meta">${c.schedule} · ${esc(c.fullName)}</div><div class="count">${count}명</div><div style="margin-top:10px">${last?`<span class="badge ${last.sent?"green":"orange"}">${last.sent?"최근 과제 발송":"과제 작성됨"}</span>`:`<span class="badge">과제 기록 없음</span>`}</div></div>`;
+      }).join("")}</div>
+    </div>
+    <div class="grid-2">
+      <div class="card"><div class="card-title"><h3>오늘 수업</h3><button class="btn sm primary" onclick="navigate('assignment')">과제 작성</button></div>
+        ${todays.length?todays.map(c=>`<div class="history-item"><div class="history-head"><strong>${c.id} · ${c.schedule}</strong><span class="badge blue">${activeStudents(c.id).length}명</span></div><div class="history-body">${esc(c.fullName)}</div></div>`).join(""):`<div class="empty">오늘은 정규수업이 없는 날이에요.</div>`}
+      </div>
+      <div class="card"><div class="card-title"><h3>최근 과제기록</h3><button class="btn sm outline" onclick="navigate('history')">전체 보기</button></div>
+        ${latest.length?latest.map(a=>`<div class="history-item"><div class="history-head"><strong>${a.classId} · ${fmtDate(a.classDate)}</strong><span class="badge ${a.sent?"green":"orange"}">${a.sent?"발송완료":"작성완료"}</span></div><div class="history-body">${esc(buildAssignmentMessage(a))}</div></div>`).join(""):`<div class="empty">저장된 과제가 없습니다.</div>`}
+      </div>
+    </div>`;
+}
+function openClass(id){navigate("students");setTimeout(()=>{const s=document.getElementById("studentClassFilter");if(s){s.value=id;renderStudentTable()}},0)}
+
+function renderStudents(){
+  document.getElementById("content").innerHTML=`
+  <div class="card">
+    <div class="card-title"><h3>학생 명단</h3><button class="btn primary" onclick="openStudentEditor()">+ 학생 추가</button></div>
+    <div class="toolbar">
+      <select class="select" id="studentClassFilter" onchange="renderStudentTable()">${classOptions("",true)}</select>
+      <input class="input" id="studentSearch" placeholder="학생명 또는 학교 검색" oninput="renderStudentTable()">
+    </div>
+    <div id="studentTable"></div>
+  </div>`;
+  renderStudentTable();
+}
+function renderStudentTable(){
+  const cls=document.getElementById("studentClassFilter")?.value||"";
+  const q=(document.getElementById("studentSearch")?.value||"").trim().toLowerCase();
+  const list=activeStudents(cls||null).filter(s=>!q||s.name.toLowerCase().includes(q)||s.school.toLowerCase().includes(q));
+  document.getElementById("studentTable").innerHTML=`<div class="table-wrap"><table><thead><tr><th>학생</th><th>반</th><th>학교</th><th>학부모 연락처</th><th>학생 연락처</th><th>모고 평균</th><th>최근 리뷰노트</th><th></th></tr></thead><tbody>
+  ${list.map(s=>{const scores=getScores(s.id).filter(v=>v!=null);const avg=scores.length?Math.round(scores.reduce((a,b)=>a+b,0)/scores.length*10)/10:null;return `<tr class="clickable"><td class="name-cell" onclick="openStudentDetail('${s.id}')">${esc(s.name)} ${s.memo?`<span class="badge blue">${esc(s.memo)}</span>`:""}</td><td>${s.classId}</td><td>${esc(s.school)} ${esc(s.grade)}</td><td>${esc(s.parentPhone||"-")}</td><td>${esc(s.studentPhone||"-")}</td><td><span class="score ${scoreClass(avg)}">${avg??"-"}</span></td><td>${reviewBadge(latestReviewStatus(s.id))}</td><td><button class="btn sm outline" onclick="openStudentEditor('${s.id}')">수정</button></td></tr>`}).join("")||`<tr><td colspan="8"><div class="empty">조건에 맞는 학생이 없습니다.</div></td></tr>`}
+  </tbody></table></div>`;
+}
+function openStudentDetail(id){
+  const s=studentById(id);const scores=getScores(id);const notes=state.notes.filter(n=>n.studentId===id).sort((a,b)=>b.date.localeCompare(a.date));
+  openModal(`${s.name} 학생카드`,`
+    <div class="profile"><div class="avatar">${esc(s.name.slice(-2))}</div><div><h2 style="margin:0">${esc(s.name)}</h2><div class="muted" style="margin-top:5px">${s.classId} · ${esc(s.school)} ${esc(s.grade)}</div><div style="margin-top:10px"><span class="badge">${esc(classInfo(s.classId).fullName)}</span></div></div></div>
+    <div class="info-grid"><div class="info-box"><label>학부모 연락처</label><div>${esc(s.parentPhone||"미등록")}</div></div><div class="info-box"><label>학생 연락처</label><div>${esc(s.studentPhone||"미등록")}</div></div><div class="info-box"><label>최근 리뷰노트</label><div>${reviewBadge(latestReviewStatus(id))}</div></div></div>
+    <h4 style="margin:22px 0 10px">모의고사 점수</h4><div class="grid-3" style="grid-template-columns:repeat(4,1fr)">${scores.map((v,i)=>`<div class="info-box"><label>${i+1}회</label><div class="score ${scoreClass(v)}" style="font-size:22px">${v??"-"}</div></div>`).join("")}</div>
+    <h4 style="margin:22px 0 10px">상담·특이사항</h4>${notes.length?notes.slice(0,5).map(n=>`<div class="note-item"><small>${esc(n.date)} · ${esc(n.category)}</small><p>${esc(n.content)}</p></div>`).join(""):`<div class="empty" style="padding:20px">기록이 없습니다.</div>`}
+  `);
+}
+function openStudentEditor(id=""){
+  const s=id?studentById(id):{name:"",classId:state.classes[0].id,school:"",grade:"중3",parentPhone:"",studentPhone:"",memo:""};
+  openModal(id?"학생정보 수정":"학생 추가",`
+    <div class="form-grid">
+      <div class="field"><label>학생 이름</label><input class="input" id="edName" value="${esc(s.name)}"></div>
+      <div class="field"><label>반</label><select class="select" id="edClass">${classOptions(s.classId)}</select></div>
+      <div class="field"><label>학교</label><input class="input" id="edSchool" value="${esc(s.school)}"></div>
+      <div class="field"><label>학년</label><input class="input" id="edGrade" value="${esc(s.grade)}"></div>
+      <div class="field"><label>학부모 연락처</label><input class="input" id="edParent" value="${esc(s.parentPhone)}"></div>
+      <div class="field"><label>학생 연락처</label><input class="input" id="edStudent" value="${esc(s.studentPhone)}"></div>
+      <div class="field span-2"><label>메모</label><input class="input" id="edMemo" value="${esc(s.memo||"")}"></div>
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:18px">${id?`<button class="btn red" onclick="deactivateStudent('${id}')">퇴원 처리</button>`:""}<button class="btn primary" onclick="saveStudentEditor('${id}')">저장</button></div>`);
+}
+function saveStudentEditor(id){
+  const data={name:document.getElementById("edName").value.trim(),classId:document.getElementById("edClass").value,school:document.getElementById("edSchool").value.trim(),grade:document.getElementById("edGrade").value.trim(),parentPhone:document.getElementById("edParent").value.trim(),studentPhone:document.getElementById("edStudent").value.trim(),memo:document.getElementById("edMemo").value.trim()};
+  if(!data.name)return showToast("학생 이름을 입력해 주세요.");
+  if(id)Object.assign(studentById(id),data);
+  else state.students.push({id:uid("STU"),...data,sourceName:data.name,active:true});
+  saveState();closeModal();renderStudents();showToast("학생정보를 저장했어요.");
+}
+function deactivateStudent(id){if(confirm("이 학생을 퇴원 처리할까요? 기존 기록은 유지됩니다.")){studentById(id).active=false;saveState();closeModal();renderStudents();showToast("퇴원 처리했어요.")}}
+
+function renderAssignment(){
+  const defaultClass=state.classes.find(c=>c.weekdays.includes(new Date().getDay()))?.id||state.classes[0].id;
+  draftAssignmentId=null;
+  document.getElementById("content").innerHTML=`
+  <div class="grid-2">
+    <div class="card"><div class="card-title"><h3>반별 과제 작성</h3><button class="btn outline sm" onclick="loadPreviousAssignment()">이전 과제 불러오기</button></div>
+      <div class="form-grid">
+        <div class="field"><label>반</label><select class="select" id="aClass" onchange="updateAssignmentPreview()">${classOptions(defaultClass)}</select></div>
+        <div class="field"><label>수업일</label><input type="date" class="input" id="aDate" value="${todayISO()}" oninput="updateAssignmentPreview()"></div>
+        <div class="field"><label>제출 기한</label><input type="date" class="input" id="aDue" oninput="updateAssignmentPreview()"></div>
+        <div class="field"><label>리뷰노트</label><select class="select" id="aReviewRequired" onchange="updateAssignmentPreview()"><option value="yes">필수</option><option value="no">없음</option></select></div>
+        <div class="field span-2"><label>오늘 수업 내용</label><textarea class="textarea" id="aLesson" oninput="updateAssignmentPreview()" placeholder="예: The 상승 3강, 문법 p.42-45"></textarea></div>
+        <div class="field"><label>단어 과제</label><textarea class="textarea" id="aVocab" oninput="updateAssignmentPreview()"></textarea></div>
+        <div class="field"><label>문법 과제</label><textarea class="textarea" id="aGrammar" oninput="updateAssignmentPreview()"></textarea></div>
+        <div class="field"><label>독해·구문 과제</label><textarea class="textarea" id="aReading" oninput="updateAssignmentPreview()"></textarea></div>
+        <div class="field"><label>모의고사·시험 과제</label><textarea class="textarea" id="aMock" oninput="updateAssignmentPreview()"></textarea></div>
+        <div class="field span-2"><label>리뷰노트 작성 범위</label><textarea class="textarea" id="aReview" oninput="updateAssignmentPreview()"></textarea></div>
+        <div class="field"><label>다음 수업 준비물</label><input class="input" id="aMaterials" oninput="updateAssignmentPreview()"></div>
+        <div class="field"><label>추가 안내사항</label><input class="input" id="aNote" oninput="updateAssignmentPreview()"></div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:17px"><button class="btn primary" onclick="saveAssignment(false)">과제 저장</button><button class="btn green" onclick="saveAssignment(true)">저장 + 발송완료</button></div>
+    </div>
+    <div class="card"><div class="card-title"><h3>문자 미리보기</h3><span class="badge" id="recipientCount"></span></div>
+      <div class="preview" id="assignmentPreview"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn gold" onclick="copyAssignmentPreview()">문자내용 복사</button><button class="btn outline" onclick="copyRecipientPhones()">학부모 번호 복사</button></div>
+      <div class="help" style="margin-top:14px">문자발송 서비스 API가 연결되기 전까지는 문구와 수신번호를 복사해 기존 문자발송 화면에 붙여 넣는 방식입니다. 발송 후에는 ‘발송완료’로 저장해 기록을 남길 수 있어요.</div>
+    </div>
+  </div>`;
+  updateAssignmentPreview();
+}
+function getAssignmentForm(){
+  return {id:draftAssignmentId||uid("ASG"),classId:document.getElementById("aClass").value,classDate:document.getElementById("aDate").value,dueDate:document.getElementById("aDue").value,reviewRequired:document.getElementById("aReviewRequired").value==="yes",lesson:document.getElementById("aLesson").value.trim(),vocab:document.getElementById("aVocab").value.trim(),grammar:document.getElementById("aGrammar").value.trim(),reading:document.getElementById("aReading").value.trim(),mock:document.getElementById("aMock").value.trim(),review:document.getElementById("aReview").value.trim(),materials:document.getElementById("aMaterials").value.trim(),note:document.getElementById("aNote").value.trim()};
+}
+function buildAssignmentMessage(a){
+  let lines=[`[${state.teacher} ${a.classId} 과제 안내]`,`${fmtDate(a.classDate)} 수업`];
+  if(a.lesson)lines.push(`오늘 수업: ${a.lesson}`);
+  const items=[["단어",a.vocab],["문법",a.grammar],["독해·구문",a.reading],["모의고사·시험",a.mock],["리뷰노트",a.reviewRequired?(a.review||"오늘 수업 내용 정리"):""]];
+  const filled=items.filter(x=>x[1]);
+  if(filled.length){lines.push("");filled.forEach((x,i)=>lines.push(`${["①","②","③","④","⑤"][i]} ${x[0]}: ${x[1]}`))}
+  if(a.materials)lines.push(`준비물: ${a.materials}`);
+  if(a.dueDate)lines.push(`제출: ${fmtDate(a.dueDate)}`);
+  if(a.note)lines.push(`안내: ${a.note}`);
+  lines.push("",state.settings.messageClosing||"다음 수업 전까지 완료해 주세요.");
+  return lines.join("\n");
+}
+function updateAssignmentPreview(){
+  const a=getAssignmentForm();document.getElementById("assignmentPreview").textContent=buildAssignmentMessage(a);
+  document.getElementById("recipientCount").textContent=`수신 ${activeStudents(a.classId).filter(s=>s.parentPhone).length}명`;
+}
+function saveAssignment(sent){
+  const a=getAssignmentForm();if(!a.classDate)return showToast("수업일을 선택해 주세요.");
+  if(!a.lesson&&!a.vocab&&!a.grammar&&!a.reading&&!a.mock&&!a.review&&!a.note)return showToast("과제 내용을 입력해 주세요.");
+  const idx=state.assignments.findIndex(x=>x.id===a.id);
+  a.sent=sent;a.sentAt=sent?new Date().toISOString():(idx>=0?state.assignments[idx].sentAt:null);a.createdAt=idx>=0?state.assignments[idx].createdAt:new Date().toISOString();a.updatedAt=new Date().toISOString();
+  if(idx>=0)state.assignments[idx]=a;else state.assignments.push(a);
+  draftAssignmentId=a.id;saveState();showToast(sent?"발송완료로 저장했어요.":"과제를 저장했어요.");
+}
+function copyAssignmentPreview(){copyText(document.getElementById("assignmentPreview").textContent,"문자내용을 복사했어요.")}
+function copyRecipientPhones(){const cls=document.getElementById("aClass").value;const phones=activeStudents(cls).map(s=>s.parentPhone).filter(Boolean).join(", ");copyText(phones,"학부모 번호를 복사했어요.")}
+function loadPreviousAssignment(){
+  const cls=document.getElementById("aClass").value;const prev=state.assignments.filter(a=>a.classId===cls).sort((a,b)=>(b.classDate+b.createdAt).localeCompare(a.classDate+a.createdAt))[0];
+  if(!prev)return showToast("이 반의 이전 과제가 없습니다.");
+  ["lesson","vocab","grammar","reading","mock","review","materials","note"].forEach(k=>document.getElementById("a"+k[0].toUpperCase()+k.slice(1)).value=prev[k]||"");
+  document.getElementById("aReviewRequired").value=prev.reviewRequired?"yes":"no";document.getElementById("aDue").value="";draftAssignmentId=null;updateAssignmentPreview();showToast("이전 과제를 불러왔어요.");
+}
+
+function renderHistory(){
+  document.getElementById("content").innerHTML=`<div class="card"><div class="card-title"><h3>과제 발송기록</h3><button class="btn primary" onclick="navigate('assignment')">+ 새 과제</button></div>
+  <div class="toolbar"><select class="select" id="historyClass" onchange="renderHistoryList()">${classOptions("",true)}</select><select class="select" id="historyStatus" onchange="renderHistoryList()"><option value="">전체 상태</option><option value="sent">발송완료</option><option value="draft">작성완료</option></select></div><div id="historyList"></div></div>`;
+  renderHistoryList();
+}
+function renderHistoryList(){
+  const cls=document.getElementById("historyClass").value,st=document.getElementById("historyStatus").value;
+  let list=[...state.assignments].sort((a,b)=>(b.classDate+b.createdAt).localeCompare(a.classDate+a.createdAt));
+  if(cls)list=list.filter(a=>a.classId===cls);if(st)list=list.filter(a=>st==="sent"?a.sent:!a.sent);
+  document.getElementById("historyList").innerHTML=list.length?list.map(a=>`<div class="history-item"><div class="history-head"><div><strong>${a.classId} · ${fmtDate(a.classDate)}</strong><div class="muted" style="font-size:11px;margin-top:3px">${a.dueDate?`제출 ${fmtDate(a.dueDate)}`:"제출기한 미지정"}</div></div><div style="display:flex;gap:6px;align-items:center"><span class="badge ${a.sent?"green":"orange"}">${a.sent?"발송완료":"작성완료"}</span><button class="btn sm outline" onclick="copyText(buildAssignmentMessage(getAssignment('${a.id}')),'문자내용을 복사했어요.')">복사</button><button class="btn sm outline" onclick="toggleSent('${a.id}')">${a.sent?"미발송 전환":"발송완료"}</button><button class="btn sm red" onclick="deleteAssignment('${a.id}')">삭제</button></div></div><div class="history-body">${esc(buildAssignmentMessage(a))}</div></div>`).join(""):`<div class="empty">과제 기록이 없습니다.</div>`;
+}
+function getAssignment(id){return state.assignments.find(a=>a.id===id)}
+function toggleSent(id){const a=getAssignment(id);a.sent=!a.sent;a.sentAt=a.sent?new Date().toISOString():null;saveState();renderHistoryList()}
+function deleteAssignment(id){if(confirm("이 과제 기록을 삭제할까요?")){state.assignments=state.assignments.filter(a=>a.id!==id);saveState();renderHistoryList();showToast("삭제했어요.")}}
+
+function renderReviews(){
+  const cls=state.classes[0].id;
+  document.getElementById("content").innerHTML=`<div class="card"><div class="card-title"><h3>리뷰노트 체크</h3><div><button class="btn sm green" onclick="setAllReview('completed')">전체 완료</button> <button class="btn sm outline" onclick="clearReviewDay()">해당일 초기화</button></div></div>
+  <div class="toolbar"><select class="select" id="reviewClass" onchange="renderReviewList()">${classOptions(cls)}</select><input type="date" class="input" id="reviewDate" value="${todayISO()}" onchange="renderReviewList()"><select class="select" id="reviewAssignment" onchange="renderReviewList()"></select></div>
+  <div id="reviewInfo" class="help" style="margin-bottom:14px"></div><div id="reviewList" class="review-list"></div></div>`;
+  populateReviewAssignments();renderReviewList();
+}
+function reviewKey(){return `${document.getElementById("reviewClass").value}|${document.getElementById("reviewDate").value}`}
+function populateReviewAssignments(){
+  const cls=document.getElementById("reviewClass").value;const sel=document.getElementById("reviewAssignment");
+  const previous=sel.value;
+  const list=state.assignments.filter(a=>a.classId===cls&&a.reviewRequired).sort((a,b)=>b.classDate.localeCompare(a.classDate));
+  sel.innerHTML=`<option value="">직접 체크</option>`+list.map(a=>`<option value="${a.id}">${fmtDate(a.classDate)} 과제</option>`).join("");
+  if(list.some(a=>a.id===previous))sel.value=previous;
+}
+function renderReviewList(){
+  populateReviewAssignments();
+  const cls=document.getElementById("reviewClass").value,key=reviewKey(),rec=state.reviewRecords[key]||{},aid=document.getElementById("reviewAssignment").value,a=getAssignment(aid);
+  document.getElementById("reviewInfo").innerHTML=a?`연결 과제: <strong>${fmtDate(a.classDate)} ${esc(a.review||"오늘 수업 리뷰노트")}</strong>`:"반과 확인일을 선택한 뒤 학생별 상태를 눌러 주세요.";
+  document.getElementById("reviewList").innerHTML=activeStudents(cls).map(s=>{const r=rec[s.id]||{status:"",memo:""};return `<div class="review-row"><div><strong>${esc(s.name)}</strong><div class="muted" style="font-size:11px">${esc(s.school)}</div></div><div class="status-group">${[["completed","완료"],["partial","부분완료"],["missing","미제출"],["exempt","해당없음"]].map(x=>`<button class="status-btn ${x[0]} ${r.status===x[0]?"active":""}" onclick="setReview('${s.id}','${x[0]}')">${x[1]}</button>`).join("")}</div><input class="input" style="min-width:180px" placeholder="메모" value="${esc(r.memo||"")}" onchange="setReviewMemo('${s.id}',this.value)"></div>`}).join("");
+}
+function setReview(studentId,status){const key=reviewKey();state.reviewRecords[key]=state.reviewRecords[key]||{};const old=state.reviewRecords[key][studentId]||{};state.reviewRecords[key][studentId]={...old,status,updatedAt:new Date().toISOString()};saveState();renderReviewList()}
+function setReviewMemo(studentId,memo){const key=reviewKey();state.reviewRecords[key]=state.reviewRecords[key]||{};const old=state.reviewRecords[key][studentId]||{};state.reviewRecords[key][studentId]={...old,memo,updatedAt:new Date().toISOString()};saveState();showToast("메모를 저장했어요.")}
+function setAllReview(status){activeStudents(document.getElementById("reviewClass").value).forEach(s=>setReviewSilent(s.id,status));saveState();renderReviewList();showToast("전체 상태를 반영했어요.")}
+function setReviewSilent(studentId,status){const key=reviewKey();state.reviewRecords[key]=state.reviewRecords[key]||{};state.reviewRecords[key][studentId]={...(state.reviewRecords[key][studentId]||{}),status,updatedAt:new Date().toISOString()}}
+function clearReviewDay(){if(confirm("선택한 날짜의 리뷰노트 체크를 모두 지울까요?")){delete state.reviewRecords[reviewKey()];saveState();renderReviewList()}}
+
+function renderExams(){
+  document.getElementById("content").innerHTML=`<div class="card"><div class="card-title"><h3>모의고사 자동채점</h3><span class="badge blue">18번–45번 · 28문항</span></div>
+    <div class="toolbar"><select class="select" id="examClass" onchange="renderExamPanel()">${classOptions(state.classes[0].id)}</select><select class="select" id="examNo" onchange="renderExamPanel()"><option value="1">1회</option><option value="2">2회</option><option value="3">3회</option><option value="4">4회</option></select></div><div id="examPanel"></div></div>`;
+  renderExamPanel();
+}
+function resultComputed(ex,studentId){
+  const r=ex.results?.[studentId]||{answers:Array(28).fill(null)};
+  const validKey=(ex.answerKey||[]).filter(x=>x!=null).length;
+  const answered=(r.answers||[]).filter(x=>x!=null&&x!=="").length;
+  if(validKey!==28||answered===0)return {...r,score:r.score??null,correctCount:r.correctCount??null,wrongCount:r.wrongCount??null};
+  let correct=0;(r.answers||[]).forEach((x,i)=>{if(Number(x)===Number(ex.answerKey[i]))correct++});
+  return {...r,correctCount:correct,wrongCount:28-correct,score:Math.round(correct/28*1000)/10,status:"완료"};
+}
+function renderExamPanel(){
+  const cls=document.getElementById("examClass").value,no=Number(document.getElementById("examNo").value),ex=examBy(cls,no);
+  const computed=activeStudents(cls).map(s=>({s,r:resultComputed(ex,s.id)}));const entered=computed.filter(x=>x.r.score!=null);
+  const avg=entered.length?Math.round(entered.reduce((a,x)=>a+x.r.score,0)/entered.length*10)/10:null;
+  const high=entered.length?Math.max(...entered.map(x=>x.r.score)):null,low=entered.length?Math.min(...entered.map(x=>x.r.score)):null;
+  const wrong=commonWrong(ex,cls);
+  document.getElementById("examPanel").innerHTML=`
+  <div class="exam-top"><div class="kpi"><div class="label">입력 완료</div><div class="value">${entered.length}/${computed.length}</div></div><div class="kpi"><div class="label">반 평균</div><div class="value">${avg??"-"}</div></div><div class="kpi"><div class="label">최고점</div><div class="value">${high??"-"}</div></div><div class="kpi"><div class="label">최저점</div><div class="value">${low??"-"}</div></div></div>
+  <div class="grid-2">
+    <div><div class="card" style="box-shadow:none;margin-bottom:14px"><div class="card-title"><h3>정답표</h3><button class="btn sm primary" onclick="saveAnswerKey()">정답 저장</button></div><div class="answer-key">${Array.from({length:28},(_,i)=>`<div class="qbox"><span>${i+18}</span><input id="key${i}" inputmode="numeric" maxlength="1" value="${ex.answerKey?.[i]??""}"></div>`).join("")}</div></div>
+    <div class="table-wrap"><table><thead><tr><th>학생</th><th>응답</th><th>정답</th><th>오답</th><th>점수</th><th>상태</th><th></th></tr></thead><tbody>${computed.map(({s,r})=>`<tr><td class="name-cell">${esc(s.name)}</td><td>${(r.answers||[]).filter(x=>x!=null&&x!=="").length}</td><td>${r.correctCount??"-"}</td><td>${r.wrongCount??"-"}</td><td><span class="score ${scoreClass(r.score)}">${r.score??"-"}</span></td><td>${r.score!=null?`<span class="badge green">완료</span>`:`<span class="badge">미입력</span>`}</td><td><button class="btn sm outline" onclick="openAnswerEditor('${s.id}')">답안 입력</button></td></tr>`).join("")}</tbody></table></div></div>
+    <div><div class="card" style="box-shadow:none"><div class="card-title"><h3>공통 오답 TOP 10</h3><small>입력된 학생 기준</small></div><div class="wrong-list">${wrong.length?wrong.map((w,i)=>`<div class="wrong-chip"><span>${i+1}위</span><strong>${w.q}번</strong><span>${w.count}명 · ${w.rate}%</span></div>`).join(""):`<div class="empty" style="grid-column:1/-1">오답 데이터가 없습니다.</div>`}</div></div>
+    <div class="help" style="margin-top:14px">학생별 답안은 28자리 숫자를 한 번에 붙여 넣거나, 문항별 칸에 직접 입력할 수 있습니다. 정답표가 모두 입력되면 점수와 공통 오답이 자동 계산됩니다.</div></div>
+  </div>`;
+}
+function saveAnswerKey(){
+  const ex=examBy(document.getElementById("examClass").value,document.getElementById("examNo").value);
+  ex.answerKey=Array.from({length:28},(_,i)=>{const v=document.getElementById("key"+i).value.trim();return /^[1-5]$/.test(v)?Number(v):null});
+  saveState();renderExamPanel();showToast("정답표를 저장했어요.");
+}
+function commonWrong(ex,cls){
+  const entered=activeStudents(cls).map(s=>resultComputed(ex,s.id)).filter(r=>r.score!=null);
+  if(!entered.length||ex.answerKey.filter(x=>x!=null).length!==28)return [];
+  return Array.from({length:28},(_,i)=>{const count=entered.filter(r=>Number(r.answers[i])!==Number(ex.answerKey[i])).length;return {q:i+18,count,rate:Math.round(count/entered.length*100)}}).sort((a,b)=>b.count-a.count||a.q-b.q).slice(0,10);
+}
+function openAnswerEditor(studentId){
+  const cls=document.getElementById("examClass").value,no=Number(document.getElementById("examNo").value),ex=examBy(cls,no),s=studentById(studentId),r=ex.results[studentId]||{answers:Array(28).fill(null)};
+  openModal(`${s.name} · ${no}회 답안`,`
+    <div class="field"><label>28자리 답안 한 번에 입력</label><div style="display:flex;gap:8px"><input class="input" id="bulkAnswers" placeholder="예: 515345..." maxlength="80"><button class="btn outline" onclick="applyBulkAnswers()">적용</button></div></div>
+    <div class="answer-key" style="margin-top:16px">${Array.from({length:28},(_,i)=>`<div class="qbox"><span>${i+18}</span><input id="ans${i}" inputmode="numeric" maxlength="1" value="${r.answers?.[i]??""}"></div>`).join("")}</div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:18px"><button class="btn red" onclick="clearStudentAnswers('${studentId}')">답안 초기화</button><button class="btn primary" onclick="saveStudentAnswers('${studentId}')">저장·채점</button></div>`);
+}
+function applyBulkAnswers(){const digits=document.getElementById("bulkAnswers").value.match(/[1-5]/g)||[];for(let i=0;i<28;i++)document.getElementById("ans"+i).value=digits[i]||"";showToast(`${Math.min(digits.length,28)}개 답안을 적용했어요.`)}
+function saveStudentAnswers(studentId){
+  const ex=examBy(document.getElementById("examClass").value,document.getElementById("examNo").value);
+  const answers=Array.from({length:28},(_,i)=>{const v=document.getElementById("ans"+i).value.trim();return /^[1-5]$/.test(v)?Number(v):null});
+  ex.results=ex.results||{};ex.results[studentId]={answers};const r=resultComputed(ex,studentId);ex.results[studentId]=r;saveState();closeModal();renderExamPanel();showToast("답안을 저장하고 채점했어요.");
+}
+function clearStudentAnswers(studentId){if(confirm("이 학생의 선택 회차 답안을 모두 지울까요?")){const ex=examBy(document.getElementById("examClass").value,document.getElementById("examNo").value);delete ex.results[studentId];saveState();closeModal();renderExamPanel()}}
+
+function renderAnalysis(){
+  const cls=state.classes[0].id,student=activeStudents(cls)[0];
+  document.getElementById("content").innerHTML=`<div class="toolbar"><select class="select" id="analysisClass" onchange="populateAnalysisStudents()">${classOptions(cls)}</select><select class="select" id="analysisStudent" onchange="renderAnalysisPanel()"></select></div><div id="analysisPanel"></div>`;
+  populateAnalysisStudents(student?.id);
+}
+function populateAnalysisStudents(selected=""){
+  const cls=document.getElementById("analysisClass").value,sel=document.getElementById("analysisStudent"),list=activeStudents(cls);sel.innerHTML=list.map(s=>`<option value="${s.id}" ${s.id===selected?"selected":""}>${esc(s.name)} · ${esc(s.school)}</option>`).join("");renderAnalysisPanel();
+}
+function renderAnalysisPanel(){
+  const id=document.getElementById("analysisStudent").value;if(!id)return;
+  const s=studentById(id),scores=getScores(id),valid=scores.filter(x=>x!=null),avg=valid.length?Math.round(valid.reduce((a,b)=>a+b,0)/valid.length*10)/10:null;
+  const high=valid.length?Math.max(...valid):null,low=valid.length?Math.min(...valid):null,first=valid[0],last=valid[valid.length-1],improve=valid.length>1?Math.round((last-first)*10)/10:null;
+  const chart=makeScoreChart(scores);
+  const examDetails=[1,2,3,4].map(no=>{const ex=examBy(s.classId,no),r=resultComputed(ex,id);if(r.score==null)return `<div class="info-box"><label>${no}회</label><div>미입력</div></div>`;const wrong=(r.answers||[]).map((a,i)=>Number(a)!==Number(ex.answerKey[i])?i+18:null).filter(Boolean);return `<div class="info-box"><label>${no}회 · ${r.score}점</label><div style="font-size:12px;line-height:1.55">오답: ${wrong.join(", ")||"없음"}</div></div>`}).join("");
+  document.getElementById("analysisPanel").innerHTML=`<div class="grid-2"><div class="card"><div class="profile"><div class="avatar">${esc(s.name.slice(-2))}</div><div><h2 style="margin:0">${esc(s.name)}</h2><div class="muted" style="margin-top:6px">${s.classId} · ${esc(s.school)} ${esc(s.grade)}</div><div style="margin-top:9px">${s.memo?`<span class="badge blue">${esc(s.memo)}</span>`:""}</div></div></div><div class="info-grid"><div class="info-box"><label>평균</label><div class="score ${scoreClass(avg)}">${avg??"-"}</div></div><div class="info-box"><label>최고</label><div>${high??"-"}</div></div><div class="info-box"><label>최저</label><div>${low??"-"}</div></div><div class="info-box"><label>향상도</label><div>${improve==null?"-":(improve>0?"+":"")+improve}</div></div><div class="info-box"><label>학부모 연락처</label><div>${esc(s.parentPhone||"미등록")}</div></div><div class="info-box"><label>최근 리뷰노트</label><div>${reviewBadge(latestReviewStatus(id))}</div></div></div></div><div class="card"><div class="card-title"><h3>4회 성적 변화</h3><small>입력된 회차만 표시</small></div><div class="chart-wrap">${chart}</div></div></div><div class="card" style="margin-top:18px"><div class="card-title"><h3>회차별 오답 분석</h3></div><div class="grid-3" style="grid-template-columns:repeat(4,1fr)">${examDetails}</div></div>`;
+}
+function makeScoreChart(scores){
+  const W=620,H=190,p=30,valid=scores.map((v,i)=>({v,i})).filter(x=>x.v!=null);if(!valid.length)return `<div class="empty">성적 데이터가 없습니다.</div>`;
+  const x=i=>p+i*((W-2*p)/3),y=v=>H-p-(v/100)*(H-2*p);let path="";valid.forEach((o,j)=>path+=(j?" L ":"M ")+x(o.i)+" "+y(o.v));
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="100%" aria-label="성적 변화 그래프">${[0,25,50,75,100].map(v=>`<line x1="${p}" x2="${W-p}" y1="${y(v)}" y2="${y(v)}" stroke="#e7eaf0"/><text x="3" y="${y(v)+4}" font-size="10" fill="#8891a0">${v}</text>`).join("")}<path d="${path}" fill="none" stroke="#22345a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>${valid.map(o=>`<circle cx="${x(o.i)}" cy="${y(o.v)}" r="6" fill="#d9a441"/><text x="${x(o.i)}" y="${y(o.v)-12}" text-anchor="middle" font-size="12" font-weight="700">${o.v}</text>`).join("")}${scores.map((v,i)=>`<text x="${x(i)}" y="${H-5}" text-anchor="middle" font-size="11" fill="#6f7887">${i+1}회</text>`).join("")}</svg>`;
+}
+
+function renderNotes(){
+  const cls=state.classes[0].id,stu=activeStudents(cls)[0];
+  document.getElementById("content").innerHTML=`<div class="grid-2"><div class="card"><div class="card-title"><h3>상담·특이사항 작성</h3></div><div class="form-grid"><div class="field"><label>반</label><select class="select" id="noteClass" onchange="populateNoteStudents()">${classOptions(cls)}</select></div><div class="field"><label>학생</label><select class="select" id="noteStudent" onchange="renderNoteList()"></select></div><div class="field"><label>기록일</label><input type="date" class="input" id="noteDate" value="${todayISO()}"></div><div class="field"><label>구분</label><select class="select" id="noteCategory"><option>수업태도</option><option>학습상담</option><option>학부모상담</option><option>성적변화</option><option>특이사항</option></select></div><div class="field span-2"><label>기록 내용</label><textarea class="textarea" id="noteContent" style="min-height:150px"></textarea></div></div><button class="btn primary" style="margin-top:14px" onclick="saveNote()">기록 저장</button></div><div class="card"><div class="card-title"><h3>학생별 기록</h3></div><div id="noteList"></div></div></div>`;
+  populateNoteStudents(stu?.id);
+}
+function populateNoteStudents(selected=""){
+  const cls=document.getElementById("noteClass").value,sel=document.getElementById("noteStudent"),list=activeStudents(cls);sel.innerHTML=list.map(s=>`<option value="${s.id}" ${s.id===selected?"selected":""}>${esc(s.name)} · ${esc(s.school)}</option>`).join("");renderNoteList();
+}
+function saveNote(){const studentId=document.getElementById("noteStudent").value,content=document.getElementById("noteContent").value.trim();if(!studentId||!content)return showToast("학생과 기록 내용을 입력해 주세요.");state.notes.push({id:uid("NOTE"),studentId,date:document.getElementById("noteDate").value,category:document.getElementById("noteCategory").value,content,createdAt:new Date().toISOString()});saveState();document.getElementById("noteContent").value="";renderNoteList();showToast("기록을 저장했어요.")}
+function renderNoteList(){const id=document.getElementById("noteStudent").value;const list=state.notes.filter(n=>n.studentId===id).sort((a,b)=>(b.date+b.createdAt).localeCompare(a.date+a.createdAt));document.getElementById("noteList").innerHTML=list.length?list.map(n=>`<div class="note-item"><div style="display:flex;justify-content:space-between"><small>${esc(n.date)} · ${esc(n.category)}</small><button class="btn sm red" onclick="deleteNote('${n.id}')">삭제</button></div><p>${esc(n.content)}</p></div>`).join(""):`<div class="empty">아직 기록이 없습니다.</div>`}
+function deleteNote(id){if(confirm("이 기록을 삭제할까요?")){state.notes=state.notes.filter(n=>n.id!==id);saveState();renderNoteList()}}
+
+function renderData(){
+  document.getElementById("content").innerHTML=`<div class="grid-2"><div class="card"><div class="card-title"><h3>백업 및 복원</h3></div><div class="help">이 프로그램은 서버 없이 현재 브라우저에 데이터를 저장합니다. 컴퓨터 교체·브라우저 초기화에 대비해 정기적으로 백업 파일을 내려받아 주세요.</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px"><button class="btn primary" onclick="exportData()">데이터 백업 내려받기</button><label class="btn outline">백업파일 불러오기<input type="file" accept=".json" style="display:none" onchange="importData(this.files[0])"></label></div></div><div class="card"><div class="card-title"><h3>문자 기본설정</h3></div><div class="field"><label>문자 마지막 문장</label><input class="input" id="settingClosing" value="${esc(state.settings.messageClosing||"")}"></div><button class="btn primary" style="margin-top:12px" onclick="saveSettings()">설정 저장</button></div></div><div class="danger-zone" style="margin-top:18px"><h3 style="margin-top:0;color:var(--red)">초기 데이터로 되돌리기</h3><p class="muted" style="font-size:13px">현재까지 저장한 과제·리뷰노트·상담기록·추가 성적이 모두 삭제되고, 최초 업로드 자료 상태로 돌아갑니다.</p><button class="btn red" onclick="resetData()">전체 초기화</button></div>`;
+}
+function saveSettings(){state.settings.messageClosing=document.getElementById("settingClosing").value.trim();saveState();showToast("설정을 저장했어요.")}
+function exportData(){const blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=`Grace_Class_Backup_${todayISO()}.json`;a.click();URL.revokeObjectURL(a.href);showToast("백업 파일을 만들었어요.")}
+function importData(file){if(!file)return;const reader=new FileReader();reader.onload=()=>{try{const d=JSON.parse(reader.result);if(!d.students||!d.classes)throw new Error();state=d;saveState();render();showToast("백업 데이터를 복원했어요.")}catch(e){alert("올바른 백업 파일이 아닙니다.")}};reader.readAsText(file)}
+function resetData(){if(confirm("정말 최초 상태로 되돌릴까요? 이 작업은 취소할 수 없습니다.")){state=clone(SEED);saveState();navigate("dashboard");showToast("최초 상태로 되돌렸어요.")}}
+
+initAuth();
+</script>
+</body>
+</html>
